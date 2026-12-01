@@ -1,0 +1,371 @@
+<title>Bullseye</title>
+<script src="firebase-config.js"></script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a weekly word game, crisp and sporty rather than cute
+   IDEA an archery target face: the end word is the gold centre you are aiming at
+   PICTURE the board itself: start lane, pieces that snap together, loose words, and the target lane
+   COLOUR white ground, black ink, target gold/red/blue; night = near-black with the same rings
+   TYPE Barlow Condensed 800 display + Barlow text
+   LAYOUT one column everywhere: title row, board (start lane top, pieces, loose words,
+          target lane bottom, right-aligned into the bullseye), sticky action bar */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1115);--ink:light-dark(#111,#f1f1f1);--muted:light-dark(#5b5b5b,#a9adb5);--chip:light-dark(#fff,#1b1e24);--line:light-dark(#111,#e9e9e9);--gold:#f5c400;--red:#e1261c;--blue:#1f6fd1;--ok:light-dark(#0b8a3e,#3fcf7a);--soft:light-dark(#f4f4f2,#181b21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:20px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+h1{font:800 clamp(40px,6vw,56px)/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+.sub{margin:4px 0 0;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;border:2px solid var(--ink);border-radius:22px;overflow:hidden}
+.seg button{font:600 15px Barlow,sans-serif;background:none;color:var(--ink);border:0;padding:9px 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button.special{color:var(--red)}
+.seg button.special[aria-pressed=true]{background:var(--gold);color:#111}
+.seg button small{font-weight:400;opacity:.75;margin-left:4px}
+select{font:500 16px Barlow,sans-serif;color:var(--ink);background:var(--chip);border:2px solid var(--ink);border-radius:999px;padding:8px 14px;min-height:44px}
+#board{margin-top:8px;border-radius:18px;background:var(--soft);padding:clamp(14px,2.2vw,28px);display:grid;gap:18px;user-select:none;touch-action:manipulation}
+.zone{display:grid;gap:8px}
+.cap{font-size:13px;color:var(--muted);margin:0}
+.lane{display:flex;flex-wrap:wrap;align-items:center;gap:10px 0;min-height:60px}
+.lane.to{justify-content:flex-end}
+#pieces{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 0}
+#pool{display:flex;flex-wrap:wrap;gap:10px;min-height:44px}
+.empty{color:var(--muted);font-size:15px;margin:0}
+.chip{position:relative;font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--chip);border:2px solid var(--ink);border-radius:999px;padding:6px 14px;min-height:40px;white-space:nowrap;cursor:pointer;transition:box-shadow .12s,background .12s,opacity .12s}
+.chip:hover:not(:disabled){box-shadow:0 0 0 4px color-mix(in srgb,var(--blue) 30%,transparent)}
+.chip:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.chip:disabled{cursor:default;color:var(--ink)}
+.chip.dim{opacity:.32}
+.chip.sel{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 30%,transparent)}
+.chip.start{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip.start::before{content:"from ";font-weight:400;opacity:.8}
+.chip.end{background:var(--gold);border-color:#111;color:#111;font-size:18px;padding:8px 18px;margin:22px 24px 22px 22px;box-shadow:0 0 0 7px #e1261c,0 0 0 14px #1f6fd1,0 0 0 21px #111}
+.chip.end.sel{box-shadow:0 0 0 7px var(--blue),0 0 0 14px #1f6fd1,0 0 0 21px #111}
+.chip.bump{animation:bump .35s}
+@keyframes bump{30%{translate:-5px 0}60%{translate:5px 0}}
+.link{position:relative;width:30px;height:40px;border:0;background:none;padding:0;cursor:pointer;flex:none}
+.link::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;background:var(--line);border-radius:2px}
+.link:hover::before{background:var(--red)}
+.link:hover::after{content:"×";position:absolute;left:50%;top:50%;transform:translate(-50%,-62%);font:700 15px Barlow,sans-serif;color:var(--red);background:var(--soft);padding:0 3px;line-height:1}
+.link:focus-visible{outline:3px solid var(--blue);outline-offset:-2px;border-radius:6px}
+.link.bad::before{background:repeating-linear-gradient(90deg,var(--red) 0 6px,transparent 6px 10px);height:4px}
+.link.win{cursor:default}.link.win::before{background:var(--ok);height:4px}
+.link.win:hover::after{content:none}
+.bar{position:sticky;bottom:0;z-index:3;background:var(--bg);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#gate .wrap{max-width:560px}
+#gate p{margin:0 0 16px;color:var(--muted)}
+body.gated main,body.gated .bar,body.gated #reveal,body.gated .controls{display:none}
+.who{font-size:14px;color:var(--muted);align-self:center}
+.who button{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:0 0 0 6px;min-height:44px}
+#status{flex:1 1 220px;font-weight:500}
+#status b{font:800 22px "Barlow Condensed",sans-serif;margin-right:2px}
+#msg{color:var(--red)}
+.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 18px;border-radius:999px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.go{background:var(--red);border-color:var(--red);color:#fff}
+.btn.go:disabled{background:none;border-color:var(--ink);color:var(--ink)}
+.rules .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 48px}
+h2{font:800 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}
+.rules p{margin:0 0 8px;max-width:62ch}
+.kinds{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}
+.kinds dt{font-weight:600}.kinds dd{margin:0;color:var(--muted)}
+#reveal ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 6px;align-items:center}
+#reveal li{display:flex;align-items:center;gap:6px}
+#reveal .w{font-weight:600;border:2px solid var(--ink);border-radius:999px;padding:3px 11px}
+#reveal .t{font-size:13px;color:var(--muted)}
+#reveal .t::before{content:"→ ";color:var(--ink)}
+.credit{color:var(--muted);font-size:13px}
+@media(prefers-reduced-motion:reduce){.chip.bump{animation:none}}
+</style>
+
+<header class="band"><div class="wrap">
+  <div><h1>Bullseye</h1><p class="sub" id="sub">Link every word into one chain, from the blue word to the bullseye.</p></div>
+  <div class="controls">
+    <div class="seg" id="levels" role="group" aria-label="Difficulty"></div>
+    <select id="week" aria-label="Week"></select>
+    <span class="who" id="who" hidden></span>
+  </div>
+</div></header>
+
+<section class="band" id="gate" hidden><div class="wrap">
+  <h2 id="gateTitle">Bullseye is invite-only</h2>
+  <p id="gateMsg">Checking…</p>
+  <button class="btn go" id="gateIn" hidden>Sign in with Google</button>
+  <button class="btn" id="gateOut" hidden>Use a different account</button>
+</div></section>
+
+<main class="band" style="padding-block:0"><div class="wrap"><div id="board" aria-label="Puzzle board">
+  <div class="lane from" id="laneFrom"></div>
+  <div class="zone" id="piecesZone"><p class="cap">Pieces</p><div id="pieces"></div></div>
+  <div class="zone"><p class="cap" id="poolCap">Loose words</p><div id="pool"></div></div>
+  <div class="lane to" id="laneTo"></div>
+</div></div></main>
+
+<div class="bar band"><div class="wrap">
+  <div id="status" aria-live="polite"></div>
+  <button class="btn" id="undo">Undo</button>
+  <button class="btn" id="clear">Clear</button>
+  <button class="btn" id="giveup">Show answer</button>
+  <button class="btn go" id="check" disabled>Check chain</button>
+</div></div>
+
+<section class="band" id="reveal" hidden><div class="wrap"><h2 id="revealTitle">The chain</h2><ol id="chain"></ol></div></section>
+
+<section class="band rules"><div class="wrap">
+  <div>
+    <h2>How to play</h2>
+    <p>Every word on the board belongs to one chain that runs from the blue word to the word in the bullseye. Tap a word, then another, to join them. Joined words snap together into a piece, and pieces join only at their ends. Tap the link between two words to split them.</p>
+    <p>When everything is one chain, check it. Wrong links turn red and dashed. Fewer checks is better.</p>
+  </div>
+  <div>
+    <h2>Links that count</h2>
+    <dl class="kinds">
+      <dt>Change a letter</dt><dd>cat – cot</dd>
+      <dt>Add or remove one</dt><dd>see – seed</dd>
+      <dt>Anagram</dt><dd>lion – loin</dd>
+      <dt>Same or opposite</dt><dd>hazy – misty, near – far</dd>
+      <dt>Go together</dt><dd>fire – station, tea – cup</dd>
+      <dt>Related</dt><dd>mortar – pestle, egg – nest</dd>
+    </dl>
+  </div>
+  <p class="credit">Built with WordNet, ConceptNet and Numberbatch (CC BY-SA 4.0), wordfreq, and word prevalence norms by Brysbaert, Mandera, McCormick &amp; Keuleers (2019).</p>
+</div></section>
+
+<script>
+{
+const KIND={change:"change a letter",addrem:"add or remove a letter",anagram:"anagram",synonym:"same meaning",opposite:"opposites",phrase:"go together",compound:"make a compound word",assoc:"related",theme:"related"};
+const LEVELS=[["easy","Easy",10],["medium","Medium",20],["hard","Hard",30]];
+const STORE="bullseye-v2";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const key=(a,b)=>a<b?a+"|"+b:b+"|"+a;
+const calm=matchMedia("(prefers-reduced-motion: reduce)");
+
+let saves={},cur={week:null,level:"easy"},weeks=[],data={},P=null,S=null,sel=null,chips={};
+// Where puzzles come from: local files (playtest copy), or Firebase when invite-only (cloud.js).
+let source={
+  index:()=>fetch("puzzles/index.json").then(r=>r.json()).then(ix=>ix.weeks),
+  week:id=>fetch(`puzzles/${encodeURIComponent(id)}.json`).then(r=>r.json()),
+  saveResult:()=>{},
+};
+
+function isoWeek(d){
+  const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())),day=t.getUTCDay()||7;
+  t.setUTCDate(t.getUTCDate()+4-day);
+  const y=t.getUTCFullYear(),w=Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7);
+  return `${y}-W${String(w).padStart(2,"0")}`;
+}
+function store(){try{localStorage.setItem(STORE,JSON.stringify({saves,cur}))}catch(e){}}
+function blank(){return{frags:P.words.map(w=>[w]),hist:[],checks:0,solved:false,gaveUp:false,wrong:[]}}
+
+function start(snap){
+  let saved=snap&&snap.saves?snap:null;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem(STORE)||"null")}catch(e){}}
+  if(saved){saves=saved.saves||{};if(saved.cur)cur=saved.cur}
+  window.claude?.hot?.snapshot?.(()=>({saves,cur}));
+  source.index().then(ws=>{
+    weeks=ws;
+    if(!weeks.length){$("status").textContent="No puzzles yet. Check back on Monday.";return}
+    const now=isoWeek(new Date()),past=weeks.filter(w=>w<=now);
+    if(!weeks.includes(cur.week))cur.week=past[0]||weeks[weeks.length-1];
+    $("week").innerHTML=weeks.map(w=>`<option value="${esc(w)}">Week ${esc(w.split("-W")[1])}, ${esc(w.split("-")[0])}${w>now?" (preview)":""}</option>`).join("");
+    load();
+  }).catch(()=>{$("status").textContent="Couldn't load this week's puzzles."});
+}
+
+function load(){
+  $("week").value=cur.week;
+  const go=wk=>{
+    // Specials (Pi Day, ...) are an extra tab, only in weeks that have one.
+    const tabs=[...LEVELS,...wk.puzzles.filter(p=>p.level.startsWith("special")).map(p=>[p.level,p.tab||p.title,p.words.length])];
+    if(!wk.puzzles.some(p=>p.level===cur.level))cur.level="easy";
+    $("levels").innerHTML=tabs.map(([id,name,n])=>`<button aria-pressed="${id===cur.level}" data-l="${esc(id)}"${id.startsWith("special")?' class="special"':""}>${esc(name)}<small>${n}</small></button>`).join("");
+    P=wk.puzzles.find(p=>p.level===cur.level);
+    const k=cur.week+":"+cur.level;
+    // A regenerated puzzle may have different words: drop progress that no longer fits.
+    const fits=s=>s&&Array.isArray(s.frags)&&s.frags.flat().sort().join()===[...P.words].sort().join();
+    S=saves[k]=fits(saves[k])?saves[k]:blank();
+    sel=null;build();store();
+  };
+  if(data[cur.week])return go(data[cur.week]);
+  source.week(cur.week).then(wk=>{data[cur.week]=wk;go(wk)})
+    .catch(()=>{$("status").textContent="Couldn't load that week."});
+}
+
+function build(){
+  Object.values(chips).forEach(c=>c.remove());chips={};
+  for(const w of P.words){
+    const b=document.createElement("button");b.className="chip";b.textContent=w;
+    if(w===P.start)b.classList.add("start");if(w===P.end)b.classList.add("end");
+    b.addEventListener("click",()=>tap(w));chips[w]=b;
+  }
+  render(false);
+}
+
+/* ---------- pieces ---------- */
+const fragOf=w=>S.frags.find(f=>f.includes(w));
+function selectable(w){
+  const f=fragOf(w);
+  if(f.length===1)return true;
+  return (w===f[0]||w===f[f.length-1])&&w!==P.start&&w!==P.end;
+}
+function canJoin(a,b){
+  if(!selectable(b))return false;
+  const A=fragOf(a),B=fragOf(b);
+  return A!==B;
+}
+function links(){const out=[];for(const f of S.frags)for(let i=1;i<f.length;i++)out.push(key(f[i-1],f[i]));return out}
+function push(){S.hist.push(JSON.stringify(S.frags));if(S.hist.length>200)S.hist.shift()}
+function pruneWrong(){const L=new Set(links());S.wrong=S.wrong.filter(k=>L.has(k))}
+
+function join(a,b){
+  let A=fragOf(a).slice(),B=fragOf(b).slice();
+  if(A.length>1&&A[0]===a)A.reverse();
+  if(B.length>1&&B[B.length-1]===b)B.reverse();
+  let m=A.concat(B);
+  if(m.includes(P.start)&&m[0]!==P.start)m.reverse();
+  else if(m.includes(P.end)&&m[m.length-1]!==P.end)m.reverse();
+  if(m.includes(P.start)&&m.includes(P.end)&&m.length<P.words.length){
+    const left=P.words.length-m.length;
+    return bump([a,b],`That would close the chain with ${left} word${left===1?"":"s"} left over.`);
+  }
+  push();
+  S.frags=S.frags.filter(f=>!f.includes(a)&&!f.includes(b));
+  S.frags.push(m);
+  store();render(true);
+}
+
+function split(w1,w2){
+  const f=fragOf(w1),i=f.indexOf(w1),j=f.indexOf(w2),cut=Math.max(i,j);
+  push();
+  S.frags=S.frags.filter(x=>x!==f);
+  S.frags.push(f.slice(0,cut),f.slice(cut));
+  pruneWrong();store();render(true);
+}
+
+function tap(w){
+  if(S.solved)return;
+  if(sel===null){if(selectable(w)){sel=w;render(false)}return}
+  if(sel===w){sel=null;return render(false)}
+  const a=sel;sel=null;
+  if(!canJoin(a,w)){render(false);return}
+  join(a,w);
+}
+
+function bump(ws,msg){
+  for(const w of ws){const c=chips[w];c.classList.remove("bump");void c.offsetWidth;c.classList.add("bump")}
+  render(false);status(msg);
+}
+
+/* ---------- drawing ---------- */
+function rowEl(f){
+  const row=document.createElement("div");row.className="row";
+  const wrong=new Set(S.wrong);
+  f.forEach((w,i)=>{
+    if(i){
+      const l=document.createElement("button");
+      const k=key(f[i-1],w);
+      l.className="link"+(S.solved?" win":wrong.has(k)?" bad":"");
+      l.setAttribute("aria-label",`Split ${f[i-1]} and ${w}`);
+      const a=f[i-1];
+      l.addEventListener("click",()=>{if(!S.solved){sel=null;split(a,w)}});
+      row.appendChild(l);
+    }
+    row.appendChild(chips[w]);
+  });
+  return row;
+}
+
+function render(animate){
+  const first={};
+  if(animate&&!calm.matches)for(const w in chips)first[w]=chips[w].getBoundingClientRect();
+  const fromF=fragOf(P.start),toF=fragOf(P.end);
+  const pieces=S.frags.filter(f=>f!==fromF&&f!==toF&&f.length>1);
+  const loose=P.words.filter(w=>{const f=fragOf(w);return f.length===1&&f!==fromF&&f!==toF});
+  $("laneFrom").replaceChildren(rowEl(fromF));
+  $("laneTo").replaceChildren(...(toF===fromF?[]:[rowEl(toF)]));
+  $("laneTo").hidden=toF===fromF;
+  $("pieces").replaceChildren(...pieces.map(rowEl));
+  $("piecesZone").hidden=!pieces.length;
+  $("pool").replaceChildren(...loose.map(w=>chips[w]));
+  if(!loose.length)$("pool").innerHTML=`<p class="empty">No loose words left.</p>`;
+  $("poolCap").hidden=!loose.length;
+  // states
+  for(const w of P.words){
+    const c=chips[w],can=!S.solved&&(sel===null?selectable(w):(w===sel||canJoin(sel,w)));
+    c.disabled=!can;
+    c.classList.toggle("sel",w===sel);
+    c.classList.toggle("dim",sel!==null&&!can);
+  }
+  if(animate&&!calm.matches)for(const w in chips){
+    const a=first[w],b=chips[w].getBoundingClientRect();if(!a)continue;
+    const dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)continue;
+    const c=chips[w];c.style.transition="none";c.style.transform=`translate(${dx}px,${dy}px)`;
+    requestAnimationFrame(()=>{c.style.transition="transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .12s,background .12s";c.style.transform=""});
+  }
+  status();
+}
+
+function status(msg){
+  const need=P.words.length-1,made=P.words.length-S.frags.length;
+  $("status").innerHTML=S.solved
+    ?(S.gaveUp?`Answer shown.`:`<b>Bullseye!</b> Solved with ${S.checks} check${S.checks===1?"":"s"}.`)
+    :`<b>${made}</b> of ${need} links${S.checks?` · ${S.checks} check${S.checks===1?"":"s"} so far`:""}${msg?` · <span id="msg">${esc(msg)}</span>`:sel!==null?` · tap a word to join it to “${esc(sel)}”`:""}`;
+  $("check").disabled=S.solved||S.frags.length!==1;
+  $("undo").disabled=S.solved||!S.hist.length;
+  $("clear").disabled=S.solved||S.frags.length===P.words.length;
+  $("giveup").disabled=S.solved;
+  $("sub").textContent=(P.title?`${P.title}, ${P.subtitle}: `:`Week ${cur.week.split("-W")[1]}: `)+`link all ${P.words.length} words into one chain, from "${P.start}" to "${P.end}".`;
+  reveal();
+}
+
+$("check").onclick=()=>{
+  const sol=new Set(P.solution.map(([a,b])=>key(a,b)));
+  S.checks++;S.wrong=links().filter(k=>!sol.has(k));
+  if(!S.wrong.length){S.solved=true;source.saveResult(cur.week,cur.level,S)}
+  sel=null;store();render(false);
+  if(!S.solved)status(`${S.wrong.length} link${S.wrong.length===1?" is":"s are"} wrong. Tap a red link to split it.`);
+};
+$("undo").onclick=()=>{const h=S.hist.pop();if(!h)return;S.frags=JSON.parse(h);sel=null;pruneWrong();store();render(true)};
+$("clear").onclick=()=>{push();S.frags=P.words.map(w=>[w]);S.wrong=[];sel=null;store();render(true)};
+$("giveup").onclick=()=>{S.frags=[[P.start,...P.solution.map(([,b])=>b)]];S.wrong=[];S.solved=true;S.gaveUp=true;sel=null;store();render(true);source.saveResult(cur.week,cur.level,S)};
+$("week").onchange=e=>{cur.week=e.target.value;load()};
+$("levels").onclick=e=>{const b=e.target.closest("button");if(!b)return;cur.level=b.dataset.l;load()};
+$("board").addEventListener("click",e=>{if(P&&sel!==null&&!e.target.closest(".chip,.link")){sel=null;render(false)}});
+
+function reveal(){
+  $("reveal").hidden=!S.solved;if(!S.solved)return;
+  $("revealTitle").textContent=S.gaveUp?"The answer":"Your chain, with how each link works";
+  $("chain").innerHTML=`<li><span class="w">${esc(P.start)}</span></li>`+P.solution.map(([a,b,t,form])=>`<li><span class="t">${esc(KIND[t]||t)}${form?`: <i>${esc(form)}</i>`:""}</span><span class="w">${esc(b)}</span></li>`).join("");
+}
+
+function boot(snap){
+  const cfg=window.BULLSEYE_CLOUD;
+  if(!cfg)return start(snap);
+  document.body.classList.add("gated");$("gate").hidden=false;
+  let started=false;
+  const gate=(msg,inBtn,outBtn)=>{$("gateMsg").textContent=msg;$("gateIn").hidden=!inBtn;$("gateOut").hidden=!outBtn};
+  import("./cloud.js").then(m=>m.connect(cfg,st=>{
+    if(st.state==="loading")return gate(`Checking the invite for ${st.email}…`);
+    if(st.state==="signedOut"){$("gateIn").onclick=st.signIn;return gate(st.msg||"Sign in to play this week's puzzles.",true,false)}
+    if(st.state==="notMember"){$("gateOut").onclick=st.signOut;return gate(`${st.email} isn't on the invite list yet. Ask whoever sent you the link to add it.`,false,true)}
+    if(st.state==="member"){
+      source=st.source;
+      document.body.classList.remove("gated");$("gate").hidden=true;
+      $("who").hidden=false;$("who").innerHTML=`${esc(st.name||st.email)}<button id="signout">Sign out</button>`;
+      $("signout").onclick=()=>{st.signOut();location.reload()};
+      if(!started){started=true;start(snap)}
+    }
+  })).catch(()=>gate("Couldn't reach the sign-in service. Check your connection and reload.",false,false));
+}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>

@@ -1,0 +1,5 @@
+wordfreq
+nltk
+numpy
+openpyxl
+firebase-admin

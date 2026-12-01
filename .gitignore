@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+data/vocab.json
+data/meaning.json
+# third-party datasets: never commit or publish (SWOW is CC BY-NC-ND: no redistribution)
+data/raw/
+data/assoc*.json
+data/themes/*.cache.json
+# puzzles (answers) never go in the repo: the site serves them from Firebase
+web/puzzles/
+# credentials never go in the repo
+*service-account*.json

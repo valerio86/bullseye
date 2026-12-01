@@ -1,0 +1,38 @@
+rules_version = '2';
+// Bullseye: invite-only. Paste into Firebase console → Firestore → Rules.
+// Data is written only by the admin uploader (service account, which bypasses these rules):
+//   members/{email}            invite list, one doc per lowercase email
+//   meta/index                 { weeks: [{id, opens}] } list of uploaded weeks
+//   weeks/{week}               { opens: timestamp, d: JSON string of the week's puzzles }
+// Players write only their own results:
+//   results/{week_level}/players/{uid}   { name, checks, solved, gaveUp, at }
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function member() { return signedIn() && exists(/databases/$(database)/documents/members/$(email())); }
+
+    // You may check whether you yourself are invited, nothing else.
+    match /members/{e} {
+      allow get: if signedIn() && e == email();
+    }
+    match /meta/index {
+      allow get: if member();
+    }
+    // A week's puzzles (answers included) open on its Monday, not before.
+    match /weeks/{week} {
+      allow get: if member() && resource.data.opens <= request.time;
+    }
+    // Results, for a future friends leaderboard: members read all, write their own.
+    match /results/{key}/players/{uid} {
+      allow read: if member();
+      allow create, update: if member() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'checks', 'solved', 'gaveUp', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() < 80
+        && request.resource.data.checks is int && request.resource.data.checks >= 0
+        && request.resource.data.checks < 1000
+        && request.resource.data.solved is bool && request.resource.data.gaveUp is bool
+        && request.resource.data.at == request.time;
+    }
+  }
+}
