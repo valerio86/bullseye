@@ -1,11 +1,11 @@
-/* Invite-only mode: Firebase Auth (Google) + Firestore. Loaded only when
+/* Invite-only mode: Firebase Auth + Firestore. Loaded only when
    firebase-config.js sets window.BULLSEYE_CLOUD; without it the page reads
    local puzzles/*.json (the private playtest copy).
-   connect(config, onState) calls onState({state, email?, msg?, source?}) with
-   state "loading" | "signedOut" | "linkSent" | "confirmEmail" | "notMember" | "member".
-   Sign-in: Google, or a one-time link emailed to any address (no account or
-   password needed; console: Authentication -> Sign-in method -> Email/Password
-   -> "Email link (passwordless sign-in)"). */
+   connect(config, onState) calls onState({state, ...}) with state:
+     "loading" | "signedOut" | "verify" | "notMember" | "member"
+   Sign-in: Google, or email + password for any address (console:
+   Authentication -> Sign-in method -> Email/Password). Password accounts must
+   verify their email first: firestore.rules only accepts verified emails. */
 const V = "10.12.2"; // same SDK version as Iron Ledger
 
 const MSG = {
@@ -15,11 +15,14 @@ const MSG = {
   "auth/operation-not-allowed": "That sign-in method isn't switched on for this app yet.",
   "auth/network-request-failed": "No connection. Try again when you're online.",
   "auth/invalid-email": "That email doesn't look right.",
-  "auth/invalid-action-code": "That sign-in link has expired or was already used. Ask for a new one.",
-  "auth/expired-action-code": "That sign-in link has expired. Ask for a new one.",
+  "auth/invalid-credential": "Wrong email or password. New here? Use Create account.",
+  "auth/wrong-password": "Wrong email or password.",
+  "auth/user-not-found": "No account with that email yet. Use Create account.",
+  "auth/email-already-in-use": "There's already an account with that email. Use Sign in.",
+  "auth/weak-password": "Use at least 6 characters for the password.",
+  "auth/missing-password": "Type a password.",
   "auth/too-many-requests": "Too many tries. Wait a few minutes.",
 };
-const EMAIL_KEY = "bullseye-signin-email";
 const friendly = e => MSG[e?.code] || e?.message || "Something went wrong.";
 
 export async function connect(config, onState) {
@@ -33,37 +36,41 @@ export async function connect(config, onState) {
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
   const here = location.origin + location.pathname;
-  const signedOut = msg => onState({ state: "signedOut", msg, signIn, sendLink });
-  const signIn = () => A.signInWithPopup(auth, new A.GoogleAuthProvider())
+  const norm = e => (e || "").trim().toLowerCase();
+
+  const signedOut = msg => onState({ state: "signedOut", msg, google, emailSignIn, emailCreate, resetPassword });
+  const google = () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(e => signedOut(friendly(e)));
+  const emailSignIn = (email, pw) => A.signInWithEmailAndPassword(auth, norm(email), pw || "")
     .catch(e => signedOut(friendly(e)));
-  const sendLink = email => {
-    email = (email || "").trim().toLowerCase();
-    if (!email) return signedOut("Type your email first.");
-    return A.sendSignInLinkToEmail(auth, email, { url: here, handleCodeInApp: true })
-      .then(() => { try { localStorage.setItem(EMAIL_KEY, email); } catch (e) {}
-                    onState({ state: "linkSent", email, signIn, sendLink }); })
+  const emailCreate = (email, pw) => A.createUserWithEmailAndPassword(auth, norm(email), pw || "")
+    .then(c => A.sendEmailVerification(c.user, { url: here }))
+    .catch(e => signedOut(friendly(e)));
+  const resetPassword = email => {
+    if (!norm(email)) return signedOut("Type your email first, then press Forgot password.");
+    return A.sendPasswordResetEmail(auth, norm(email), { url: here })
+      .then(() => signedOut(`If ${norm(email)} has an account, a password reset link is on its way.`))
       .catch(e => signedOut(friendly(e)));
   };
   const signOut = () => A.signOut(auth);
 
-  // Arriving from an emailed link: finish signing in.
-  if (A.isSignInWithEmailLink(auth, location.href)) {
-    const finish = email => A.signInWithEmailLink(auth, (email || "").trim().toLowerCase(), location.href)
-      .then(() => { try { localStorage.removeItem(EMAIL_KEY); } catch (e) {}
-                    history.replaceState(null, "", here); })
-      .catch(e => { history.replaceState(null, "", here); signedOut(friendly(e)); });
-    let saved = null;
-    try { saved = localStorage.getItem(EMAIL_KEY); } catch (e) {}
-    if (saved) finish(saved);
-    else onState({ state: "confirmEmail", finish }); // link opened on another device/browser
-  }
-
-  A.onAuthStateChanged(auth, async user => {
-    if (!user) {
-      if (A.isSignInWithEmailLink(auth, location.href)) return; // finishing a link sign-in
-      return signedOut();
+  async function check(user) {
+    const email = norm(user.email);
+    if (!user.emailVerified) {
+      // Password accounts: wait for the verification link to be clicked.
+      const show = msg => onState({ state: "verify", email, recheck, resend, signOut, msg });
+      const recheck = async () => {
+        await user.reload();
+        if (auth.currentUser?.emailVerified) {
+          await auth.currentUser.getIdToken(true); // refresh so the rules see email_verified
+          return check(auth.currentUser);
+        }
+        show("Not verified yet. Click the link in the email first (check spam too).");
+      };
+      const resend = () => A.sendEmailVerification(user, { url: here })
+        .then(() => show("Sent again."))
+        .catch(e => show(friendly(e)));
+      return show();
     }
-    const email = (user.email || "").toLowerCase();
     onState({ state: "loading", email });
     try {
       const me = await F.getDoc(F.doc(db, "members", email));
@@ -93,5 +100,7 @@ export async function connect(config, onState) {
       },
     };
     onState({ state: "member", email, name: user.displayName, source, signOut });
-  });
+  }
+
+  A.onAuthStateChanged(auth, user => (user ? check(user) : signedOut()));
 }
