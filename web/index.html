@@ -62,6 +62,10 @@ select{font:500 16px Barlow,sans-serif;color:var(--ink);background:var(--chip);b
 .bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 #gate .wrap{max-width:560px}
 #gate p{margin:0 0 16px;color:var(--muted)}
+.gaterow{margin:0 0 18px}
+.gaterow label{display:block;margin-bottom:6px;font-size:15px}
+.mailrow{display:flex;flex-wrap:wrap;gap:8px}
+.mailrow input{flex:1 1 220px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--chip);border:2px solid var(--ink);border-radius:999px;padding:8px 16px;min-height:44px}
 body.gated main,body.gated .bar,body.gated #reveal,body.gated .controls{display:none}
 .who{font-size:14px;color:var(--muted);align-self:center}
 .who button{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:0 0 0 6px;min-height:44px}
@@ -98,7 +102,11 @@ h2{font:800 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}
 <section class="band" id="gate" hidden><div class="wrap">
   <h2 id="gateTitle">Bullseye is invite-only</h2>
   <p id="gateMsg">Checking…</p>
-  <button class="btn go" id="gateIn" hidden>Sign in with Google</button>
+  <div class="gaterow" id="gateGoogle" hidden><button class="btn go" id="gateIn">Sign in with Google</button></div>
+  <form class="gaterow" id="gateMail" hidden>
+    <label for="gateEmail" id="gateMailLabel">No Google account? Get a sign-in link by email:</label>
+    <div class="mailrow"><input id="gateEmail" type="email" autocomplete="email" placeholder="you@example.com" required><button class="btn" id="gateMailBtn">Email me a link</button></div>
+  </form>
   <button class="btn" id="gateOut" hidden>Use a different account</button>
 </div></section>
 
@@ -352,10 +360,18 @@ function boot(snap){
   if(!cfg)return start(snap);
   document.body.classList.add("gated");$("gate").hidden=false;
   let started=false;
-  const gate=(msg,inBtn,outBtn)=>{$("gateMsg").textContent=msg;$("gateIn").hidden=!inBtn;$("gateOut").hidden=!outBtn};
+  // gate(message, show sign-in options?, show "different account"?, email form mode)
+  const gate=(msg,signin,outBtn,mail)=>{$("gateMsg").textContent=msg;$("gateGoogle").hidden=!signin;
+    $("gateMail").hidden=!(signin||mail);$("gateOut").hidden=!outBtn;
+    $("gateMailLabel").textContent=mail==="confirm"?"Confirm the email you asked for the link with:":"No Google account? Get a sign-in link by email:";
+    $("gateMailBtn").textContent=mail==="confirm"?"Finish signing in":"Email me a link"};
+  let mailAction=()=>{};
+  $("gateMail").addEventListener("submit",e=>{e.preventDefault();mailAction($("gateEmail").value)});
   import("./cloud.js").then(m=>m.connect(cfg,st=>{
     if(st.state==="loading")return gate(`Checking the invite for ${st.email}…`);
-    if(st.state==="signedOut"){$("gateIn").onclick=st.signIn;return gate(st.msg||"Sign in to play this week's puzzles.",true,false)}
+    if(st.state==="signedOut"){$("gateIn").onclick=st.signIn;mailAction=st.sendLink;return gate(st.msg||"Sign in to play this week's puzzles.",true,false)}
+    if(st.state==="linkSent"){$("gateIn").onclick=st.signIn;mailAction=st.sendLink;return gate(`Check ${st.email} for a sign-in link (it can take a minute, and may land in spam). Open it on this device.`,true,false)}
+    if(st.state==="confirmEmail"){mailAction=st.finish;return gate("Almost there.",false,false,"confirm")}
     if(st.state==="notMember"){$("gateOut").onclick=st.signOut;return gate(`${st.email} isn't on the invite list yet. Ask whoever sent you the link to add it.`,false,true)}
     if(st.state==="member"){
       source=st.source;
