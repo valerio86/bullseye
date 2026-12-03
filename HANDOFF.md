@@ -7,7 +7,7 @@ Each week has Easy / Medium / Hard puzzles, plus themed specials (Easy + Hard) i
 - **Live (invite-only):** https://valerio86.github.io/bullseye/
 - **Repo (public):** https://github.com/valerio86/bullseye. It holds code, theme files and the page shell. **Never puzzles, datasets or keys.**
 - **Private playtest copy:** https://claude.ai/artifact/WsoJUtzrCytY2TnR1wruSv (reads local `web/puzzles/*.json`).
-- Last updated 2026-12-02.
+- Last updated 2026-12-03.
 
 ---
 
@@ -19,9 +19,11 @@ cd ~/Development/bullseye
 .venv/bin/python -m bullseye.generate --week 2027-W18 --out web/puzzles # write JSON for the playtest copy
 .venv/bin/python -m bullseye.cloud upload 2028-W01 2028-W52             # generate + upload weeks to Firebase
 .venv/bin/python -m bullseye.cloud members add friend@example.com       # invite (also: remove, list)
+.venv/bin/python -m bullseye.themes calendar 2027                       # which weeks have specials, and the gaps
+.venv/bin/python -m bullseye.themes check freud                         # generate a theme 50x: failures, orphans, coverage
 ```
 
-- Python venv is `.venv/` (Python 3.15). `requirements.txt` covers wordfreq, nltk (+ WordNet data), numpy, openpyxl, firebase-admin.
+- Python venv is `.venv/` (Python 3.15). It vanished once (2026-12-03); rebuild with `python3.15 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `nltk.download('wordnet')`. `requirements.txt` covers wordfreq, nltk (+ WordNet data), numpy, openpyxl, firebase-admin.
 - Local-only data (gitignored, needed to generate): `data/raw/conceptnet/` (ConceptNet assertions → `en_single.tsv`, Numberbatch), `data/raw/prevalence/` (Brysbaert norms → `prevalence.tsv`).
 - Caches, rebuilt automatically when deleted: `data/vocab.json`, `data/meaning.json`, `data/assoc.json`, `data/themes/*.cache.json`. **Delete the relevant cache after changing filters or a theme file.** Theme caches must be deleted after editing the theme's JSON.
 - Admin key for uploads: `~/.config/bullseye/service-account.json` (outside the repo; Firebase project `bullseye-33a2c`).
@@ -76,7 +78,14 @@ cd ~/Development/bullseye
 - Mix ≈ assoc 32%, change 29%, phrase 16%, addrem 11%, synonym 5%, others small.
 
 **Themed specials** (`themes.py`, `data/themes/<id>.json`)
-- Extra tabs **on top of** the regular three, only in the ISO week containing the theme's `date` (MM-DD). The page shows them in gold.
+- Extra tabs **on top of** the regular three, in the ISO week containing the theme's date. The page shows them in gold.
+- **Calendar** (`schedule()` in `themes.py`). `date` is one spec or a list of them:
+  - `"03-14"`: a fixed day.
+  - `"4th Thu Nov"` or `"last Mon May"`: the nth or last weekday of a month.
+  - `"easter"`, `"easter-47"`: Western Easter, plus or minus days.
+  - `"lunar-new-year"`: from a table covering 2025–2035, **to be extended after that**.
+  - `"weeks": ["2027-W33"]` also places a theme (dated or not) in given ISO weeks.
+- **Several themes in one week: all of them are shown** (the user's call, 2026-12-03). Each gets its own Easy + Hard tabs, ordered by date; no priority field. Seven tabs fit on one row on desktop and wrap to two on a phone (checked).
 - A theme file is **written by Claude in-session**. Its fields:
   - `terms`: core vocabulary.
   - `display`: people/places, with capitalisation; weighted up, and `min_people` of them are required.
@@ -129,14 +138,9 @@ cd ~/Development/bullseye
 Goal: most weeks of 2027 (ideally all 52) get a themed Easy/Hard pair, like Pi Day and Freud. Today only 2 of 52 weeks have one.
 
 **Steps**
-1. **Calendar support in `themes.py`:**
-   - **Variable dates:** a rule like `"date": "4th Thu Nov"` for Thanksgiving, plus Easter, Chinese New Year and the Super Bowl (computed or a small per-year table).
-   - **One special per week:** add a `priority` field. When two themes land in the same week (Einstein's birthday is also Pi Day on 03-14; Darwin and Lincoln share 02-12; Newton is born on Christmas Day), pick one or merge.
-   - **Optional `weeks` override,** to place an undated theme (e.g. a job theme) into an empty week.
-2. **Tooling:**
-   - `python -m bullseye.themes calendar 2027`: which weeks have specials, and the gaps.
-   - `python -m bullseye.themes check <id>`: generate the theme across ~5 years and report failures. Also report coverage (how often each word or person appears), orphans (theme words with no links), and the strict-rule assertion.
-3. **Write themes** (Claude, in-session, ~150–250 entries each, with `deep` and the two variants), checking each with `check`. Candidate list, by date (keep it specialised and US+UK-fair):
+1. ~~Calendar support~~ **done 2026-12-03**: variable dates, `weeks` placement, several themes per week (see "Themed specials" above).
+2. ~~Tooling~~ **done 2026-12-03**: `themes calendar <year>` and `themes check <id> [-n 50]` (failures, orphans, unplayable words, people used, never-used words). Both existing themes pass 50/50.
+3. **Write themes** (next) (Claude, in-session, ~150–250 entries each, with `deep` and the two variants), checking each with `check`. Candidate list, by date (keep it specialised and US+UK-fair):
    - **Jan:** Tolkien (01-03), Sherlock Holmes (01-06), Mozart (01-27), Burns Night (01-25).
    - **Feb:** Groundhog Day (02-02), Dickens (02-07), Darwin (02-12), Valentine's (02-14), Galileo (02-15).
    - **Mar:** Pi Day ✓ (03-14), St Patrick's (03-17), Van Gogh (03-30).

@@ -59,16 +59,96 @@ def load_themes() -> list[dict]:
             if not p.name.endswith(".cache.json")]
 
 
-def themes_for_week(week: str) -> list[dict]:
-    year, wk = week.split("-W")
+# --- calendar -------------------------------------------------------------
+# A theme's "date" is one spec, or a list of them:
+#   "03-14"                fixed day
+#   "4th Thu Nov"          nth weekday of a month ("last Mon May" too)
+#   "easter", "easter-47"  Western Easter, plus/minus days (Shrove Tuesday)
+#   "lunar-new-year"       from the table below
+# "weeks": ["2027-W33", ...] also places a theme (dated or not) in given ISO weeks.
+# Several themes may share a week: each gets its own tabs, ordered by date.
+
+DOW = {d: i for i, d in enumerate(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])}
+MON = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun",
+                                       "jul", "aug", "sep", "oct", "nov", "dec"])}
+LUNAR_NEW_YEAR = {2025: "01-29", 2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13",
+                  2030: "02-03", 2031: "01-23", 2032: "02-11", 2033: "01-31", 2034: "02-19",
+                  2035: "02-08"}
+
+
+def easter(y: int) -> dt.date:
+    """Western (Gregorian) Easter Sunday, anonymous Gregorian algorithm."""
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return dt.date(y, month, day + 1)
+
+
+def date_in_year(spec: str, y: int) -> dt.date | None:
+    """The date `spec` falls on in calendar year y (None if unknown)."""
+    s = spec.strip().lower()
+    if s.startswith("easter"):
+        return easter(y) + dt.timedelta(days=int(s[6:] or 0))
+    if s == "lunar-new-year":
+        md = LUNAR_NEW_YEAR.get(y)
+        return date_in_year(md, y) if md else None
+    parts = s.split()
+    if len(parts) == 3:                       # "4th thu nov", "last mon may"
+        nth, dow, mon = parts[0], DOW[parts[1][:3]], MON[parts[2][:3]]
+        if nth == "last":
+            last = dt.date(y + (mon == 12), mon % 12 + 1, 1) - dt.timedelta(days=1)
+            return last - dt.timedelta(days=(last.weekday() - dow) % 7)
+        first = dt.date(y, mon, 1)
+        first += dt.timedelta(days=(dow - first.weekday()) % 7)
+        day = first + dt.timedelta(weeks=int(nth.rstrip("stndrh")) - 1)
+        if day.month != mon:
+            raise ValueError(f"no {spec} in {y}")
+        return day
+    m, d = map(int, s.split("-"))
+    return dt.date(y, m, d)
+
+
+def theme_dates(t: dict, year: int) -> list[dt.date]:
+    """The theme's dates that fall in ISO year `year` (ISO years straddle Jan 1)."""
+    specs = t.get("date", [])
     out = []
-    for t in load_themes():
-        m, d = map(int, t["date"].split("-"))
-        for y in (int(year) - 1, int(year), int(year) + 1):  # ISO years straddle Jan 1
-            iy, iw, _ = dt.date(y, m, d).isocalendar()
-            if (iy, iw) == (int(year), int(wk)):
-                out.append(t)
-    return out
+    for spec in [specs] if isinstance(specs, str) else specs:
+        for y in (year - 1, year, year + 1):
+            day = date_in_year(spec, y)
+            if day and day.isocalendar()[0] == year:
+                out.append(day)
+    return sorted(out)
+
+
+def week_of(day: dt.date) -> str:
+    y, w, _ = day.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def schedule(year: int, themes: list[dict] | None = None) -> dict[str, list[tuple[str, dict]]]:
+    """ISO week -> [(when, theme)], by date; `when` is MM-DD, or "placed" for
+    a `weeks` entry."""
+    out: dict[str, list] = defaultdict(list)
+    for t in load_themes() if themes is None else themes:
+        dated = [(week_of(day), day.strftime("%m-%d")) for day in theme_dates(t, year)]
+        placed = [(w, "placed") for w in t.get("weeks", []) if w.startswith(f"{year}-W")]
+        for w, when in dated + placed:
+            if t["id"] not in (x["id"] for _, x in out[w]):   # once per week
+                out[w].append((when, t))
+    for v in out.values():
+        v.sort(key=lambda x: (x[0] == "placed", x[0]))
+    return dict(out)
+
+
+def themes_for_week(week: str) -> list[dict]:
+    """Every theme in this ISO week, in date order; each becomes its own tabs."""
+    return [t for _, t in schedule(int(week[:4])).get(week, [])]
 
 
 def _spelling(a: str, b: str) -> str | None:
@@ -296,3 +376,86 @@ def make_specials(g: Graph, theme: dict, week: str, tries: int = 400) -> list[di
             "solution": solution,
         })
     return out
+
+
+# --- tooling ----------------------------------------------------------------
+
+def _calendar(year: int) -> None:
+    sched = schedule(year)
+    n_weeks = dt.date(year, 12, 28).isocalendar()[1]   # 52 or 53
+    weeks = [f"{year}-W{n:02d}" for n in range(1, n_weeks + 1)]
+    gaps = []
+    for w in weeks:
+        monday = dt.date.fromisocalendar(year, int(w[-2:]), 1)
+        items = sched.get(w, [])
+        label = "  +  ".join(f"{t['title']} ({when})" for when, t in items)
+        if not items:
+            gaps.append(w)
+        print(f"{w}  {monday:%d %b}  {label or '·'}")
+    shared = sum(len(v) > 1 for v in sched.values())
+    print(f"\n{len(weeks) - len(gaps)}/{len(weeks)} weeks have a special"
+          f" ({shared} with more than one); {len(gaps)} gaps")
+
+
+def _check(theme_id: str, samples: int) -> bool:
+    from .graph import load_vocab
+    theme = next((t for t in load_themes() if t["id"] == theme_id), None)
+    if theme is None:
+        raise SystemExit(f"no theme {theme_id!r} in {THEMES}")
+    g = Graph(load_vocab())
+    tg = ThemeGraph(g, theme)
+    # seeds: the theme's real weeks over the coming years, topped up with extras
+    seeds = []
+    for y in range(dt.date.today().year, dt.date.today().year + 10):
+        seeds += list(schedule(y, [theme]))
+    seeds = (seeds + [f"check-{i}" for i in range(samples)])[:samples]
+    fails, used = [], defaultdict(lambda: defaultdict(int))
+    for s in seeds:
+        try:
+            for p in make_specials(g, theme, s):
+                for w in p["words"]:
+                    used[p["tab"]][w] += 1
+        except (RuntimeError, AssertionError) as e:
+            fails.append(f"{s}: {e}")
+    show = lambda w: theme.get("display", {}).get(w, w)
+    ok = True
+    print(f"{theme['title']}: {len(seeds)} samples, {len(fails)} failures")
+    for f in fails:
+        print("  FAIL", f); ok = False
+    # words unusable in any chain: not in the graph, sensitive, or no playable neighbour
+    for v in variants(theme):
+        dead = sorted(show(w) for w in tg.core
+                      if tg.playable(w, v) and not any(tg.playable(n, v) for n in tg.neighbours(w)))
+        never = sorted(show(w) for w in tg.core if tg.playable(w, v) and show(w) not in used[v["tab"]])
+        unplayable = sorted(show(w) for w in tg.core if not tg.playable(w, v))
+        top = sorted(used[v["tab"]].items(), key=lambda x: -x[1])[:10]
+        print(f"\n[{v['tab']}]  {len(used[v['tab']])} distinct words used")
+        print("  most used:", ", ".join(f"{w} {n}" for w, n in top))
+        people = [show(w) for w in tg.people if tg.playable(w, v)]
+        print(f"  people used: {sum(p in used[v['tab']] for p in people)}/{len(people)}")
+        if dead:
+            print(f"  orphans ({len(dead)}): " + ", ".join(dead))
+        if unplayable and v.get("deep", True):
+            print(f"  not playable ({len(unplayable)}): " + ", ".join(unplayable))
+        print(f"  never used ({len(never)}): " + ", ".join(never))
+    return ok and not fails
+
+
+def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m bullseye.themes")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("calendar", help="which weeks of a year have specials, and the gaps")
+    c.add_argument("year", type=int)
+    k = sub.add_parser("check", help="generate a theme many times and report problems")
+    k.add_argument("theme")
+    k.add_argument("-n", "--samples", type=int, default=50)
+    args = ap.parse_args()
+    if args.cmd == "calendar":
+        _calendar(args.year)
+    else:
+        raise SystemExit(0 if _check(args.theme, args.samples) else 1)
+
+
+if __name__ == "__main__":
+    main()
