@@ -147,7 +147,7 @@ Goal: most weeks of 2027 (ideally all 52) get a themed Easy/Hard pair, like Pi D
    | Feb | Groundhog Day 02-02 · Lunar New Year · Dickens 02-07 · Darwin 02-12 · Super Bowl 2nd Sun Feb · Valentine's 02-14 · Galileo 02-15 · Hollywood & the Oscars 02-25 |
    | Mar | Dr. Seuss 03-02 · Pi Day ✓ · St Patrick's 03-17 · Easter · Van Gogh 03-30 |
    | Apr | Golf / the Masters 2nd Sun Apr · da Vinci 04-15 · Earth Day 04-22 · Shakespeare 04-23 |
-   | May | Horse racing / Kentucky Derby 1st Sat May · Star Wars Day 05-04 · Freud ✓ · Nursing / Nightingale 05-12 · Gardening / Chelsea 3rd Tue May · Towel Day 05-25 |
+   | Apr–May | Jazz (International Jazz Day) 04-30 · Star Wars Day 05-04 · Freud ✓ · Nursing / Nightingale 05-12 · Gardening / Chelsea 3rd Tue May · Towel Day 05-25 |
    | Jun | Spelling bee 1st Thu Jun · Wizard of Oz / Garland 06-10 · Bloomsday 06-16 · Turing 06-23 |
    | Jul | Independence Day 07-04 · Tesla 07-10 · Bastille Day 07-14 · Moon landing 07-20 · The Olympics 07-27 |
    | Aug | Sharks & the ocean 08-05 · Hitchcock 08-13 · The Beatles (Hamburg debut) 08-17 · Pompeii & Vesuvius 08-24 |
