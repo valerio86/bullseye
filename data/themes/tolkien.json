@@ -18,12 +18,12 @@
   {
    "id": "hard",
    "words": 24,
-   "min_theme_share": 0.75,
+   "min_theme_share": 0.6,
    "min_people": 4,
    "min_deep": 6,
    "deep": true,
    "general_min_known": 0.84,
-   "max_off_run": 1,
+   "max_off_run": 2,
    "tab": "Tolkien (hard)"
   }
  ],

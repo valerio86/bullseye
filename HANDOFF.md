@@ -157,7 +157,8 @@ Goal: most weeks of 2027 (ideally all 52) get a themed Easy/Hard pair, like Pi D
    | Dec | Baking 12-01 · The Nobel Prizes 12-10 · Beethoven 12-16 · Jane Austen 12-16 · Christmas 12-25 · New Year's Eve 12-31 |
    - Max 3 themes in a week (W05, W06 in 2027). In 2028 fixed dates drift and 7 weeks go empty (W02, W10, W12, W17, W26, W42, W51): top up with `weeks` before uploading 2028.
    - Upload each new theme's week right after writing it, while the week is still unopened.
-   - Known tuning issue: the Hard search keeps reusing a few spelling-rich hub words (Tolkien hard: "hat" in 37/50 samples; Sherlock hard: Bell 32/50). Making them link-only just moves the hub. A general fix would be to penalise words by how many spelling neighbours they have in `_search` ordering. (Claude, in-session, ~150–250 entries each, with `deep` and the two variants), checking each with `check`. Candidate list, by date (keep it specialised and US+UK-fair):
+   - **Hard settings changed 2026-12-03:** theme share 0.75 → 0.6 and off-theme runs 1 → 2 (all four themes and the `themespec` default). Under the strict rule the old settings left so few valid boards that Freud hard was the same two chains every year (63 distinct words in 50 samples, now 279). A hub-degree penalty in the search was tried and didn't help (reverted). Some favourites remain (Beren/beret ~35/50, Bell ~37/50); acceptable for a once-a-year puzzle.
+   - Horse racing was dropped from the plan (the user finds it controversial); Jazz Day took its week. (Claude, in-session, ~150–250 entries each, with `deep` and the two variants), checking each with `check`. Candidate list, by date (keep it specialised and US+UK-fair):
    - **Jan:** Tolkien (01-03), Sherlock Holmes (01-06), Mozart (01-27), Burns Night (01-25).
    - **Feb:** Groundhog Day (02-02), Dickens (02-07), Darwin (02-12), Valentine's (02-14), Galileo (02-15).
    - **Mar:** Pi Day ✓ (03-14), St Patrick's (03-17), Van Gogh (03-30).

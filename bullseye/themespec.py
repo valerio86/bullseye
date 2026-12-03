@@ -10,8 +10,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 EASY = dict(id="easy", words=12, min_theme_share=0.5, min_people=2, min_deep=0, deep=False,
             general_min_known=1.645, max_off_run=2)
-HARD = dict(id="hard", words=24, min_theme_share=0.75, min_people=4, min_deep=6, deep=True,
-            general_min_known=0.84, max_off_run=1)
+# Hard: 0.6 share and runs of 2 general words. Stricter (0.75, runs of 1) left so few
+# valid boards that Freud hard repeated the same two chains every year.
+HARD = dict(id="hard", words=24, min_theme_share=0.6, min_people=4, min_deep=6, deep=True,
+            general_min_known=0.84, max_off_run=2)
 
 def words(s):
     return s.split()
