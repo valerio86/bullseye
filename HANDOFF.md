@@ -86,7 +86,7 @@ cd ~/Development/bullseye
   - `"lunar-new-year"`: from a table covering 2025–2035, **to be extended after that**.
   - `"weeks": ["2027-W33"]` also places a theme (dated or not) in given ISO weeks.
 - **Several themes in one week: all of them are shown** (the user's call, 2026-12-03). Each gets its own Easy + Hard tabs, ordered by date; no priority field. Seven tabs fit on one row on desktop and wrap to two on a phone (checked).
-- A theme file is **written by Claude in-session**. Its fields:
+- A theme file is **written by Claude in-session**, as a compact spec in `data/themes/src/<id>.py` built with `python -m bullseye.themespec data/themes/src/<id>.py` (writes `<id>.json`, deletes its cache). Then `python -m bullseye.themes check <id>`. Links may use general words as bridges, but **only words in the vocabulary**: others would show lowercased (check `load_vocab()`). The JSON fields:
   - `terms`: core vocabulary.
   - `display`: people/places, with capitalisation; weighted up, and `min_people` of them are required.
   - `deep`: hard-only words.
@@ -96,7 +96,7 @@ cd ~/Development/bullseye
 - **Between two core theme words only strong links and groups count** (broad "both are maths" similarity doesn't). Theme words get spelling links to the whole vocabulary (ruler–Euler).
 - Search is a randomised backtracking DFS, because theme words have few neighbours and random walks dead-end.
 - Puzzle level ids are `special:<theme>:<variant>`, with a `tab` label.
-- **Done (2 themes):**
+- **Done (4 themes):** Tolkien (01-03, falls in ISO 2026-W53 that year) and Sherlock Holmes (01-06) were added 2026-12-03, both uploaded and passing 50/50. Older two:
   - `math`: Pi Day, 03-14. Easy is 12 words, school maths and famous names. Hard is 22 words, with deep cuts like Galois, Noether's ring, Hilbert's hotel, Gödel and Erdős.
   - `freud`: Freud's Birthday, 05-06. **Specifically Freudian**, at the user's request: ideas, cases, circle, myths, Vienna. Sexual and drug material left out. Easy is 12 words; Hard is 24, with Fliess, Gradiva, Schreber, Leonardo's vulture/kite, the talking cure.
 
@@ -140,7 +140,24 @@ Goal: most weeks of 2027 (ideally all 52) get a themed Easy/Hard pair, like Pi D
 **Steps**
 1. ~~Calendar support~~ **done 2026-12-03**: variable dates, `weeks` placement, several themes per week (see "Themed specials" above).
 2. ~~Tooling~~ **done 2026-12-03**: `themes calendar <year>` and `themes check <id> [-n 50]` (failures, orphans, unplayable words, people used, never-used words). Both existing themes pass 50/50.
-3. **Write themes** (next) (Claude, in-session, ~150–250 entries each, with `deep` and the two variants), checking each with `check`. Candidate list, by date (keep it specialised and US+UK-fair):
+3. **Write themes** (next). The full plan (64 themes, all 52 weeks of 2027 covered; the user approved filling gaps with these 2026-12-03). ✓ = written:
+   | Month | Themes (date rule) |
+   |---|---|
+   | Jan | Tolkien ✓ 01-03 · Sherlock Holmes ✓ 01-06 · Benjamin Franklin 01-17 · Winnie-the-Pooh / A. A. Milne 01-18 · Burns Night 01-25 · Mozart 01-27 |
+   | Feb | Groundhog Day 02-02 · Lunar New Year · Dickens 02-07 · Darwin 02-12 · Super Bowl 2nd Sun Feb · Valentine's 02-14 · Galileo 02-15 · Hollywood & the Oscars 02-25 |
+   | Mar | Dr. Seuss 03-02 · Pi Day ✓ · St Patrick's 03-17 · Easter · Van Gogh 03-30 |
+   | Apr | Golf / the Masters 2nd Sun Apr · da Vinci 04-15 · Earth Day 04-22 · Shakespeare 04-23 |
+   | May | Horse racing / Kentucky Derby 1st Sat May · Star Wars Day 05-04 · Freud ✓ · Nursing / Nightingale 05-12 · Gardening / Chelsea 3rd Tue May · Towel Day 05-25 |
+   | Jun | Spelling bee 1st Thu Jun · Wizard of Oz / Garland 06-10 · Bloomsday 06-16 · Turing 06-23 |
+   | Jul | Independence Day 07-04 · Tesla 07-10 · Bastille Day 07-14 · Moon landing 07-20 · The Olympics 07-27 |
+   | Aug | Sharks & the ocean 08-05 · Hitchcock 08-13 · The Beatles (Hamburg debut) 08-17 · Pompeii & Vesuvius 08-24 |
+   | Sep | Back to school 09-01 · Chefs (Labor Day) 1st Mon Sep · Agatha Christie 09-15 · Talk Like a Pirate 09-19 · Autumn & harvest 09-23 |
+   | Oct | Coffee 10-01 · Edgar Allan Poe 10-07 · Programmers / Ada Lovelace Day 2nd Tue Oct · Mole Day 10-23 · Picasso 10-25 · Halloween 10-31 |
+   | Nov | Guy Fawkes 11-05 · Marie Curie 11-07 · Chess 11-10 · Law & the courtroom 11-17 · Thanksgiving 4th Thu Nov |
+   | Dec | Baking 12-01 · The Nobel Prizes 12-10 · Beethoven 12-16 · Jane Austen 12-16 · Christmas 12-25 · New Year's Eve 12-31 |
+   - Max 3 themes in a week (W05, W06 in 2027). In 2028 fixed dates drift and 7 weeks go empty (W02, W10, W12, W17, W26, W42, W51): top up with `weeks` before uploading 2028.
+   - Upload each new theme's week right after writing it, while the week is still unopened.
+   - Known tuning issue: the Hard search keeps reusing a few spelling-rich hub words (Tolkien hard: "hat" in 37/50 samples; Sherlock hard: Bell 32/50). Making them link-only just moves the hub. A general fix would be to penalise words by how many spelling neighbours they have in `_search` ordering. (Claude, in-session, ~150–250 entries each, with `deep` and the two variants), checking each with `check`. Candidate list, by date (keep it specialised and US+UK-fair):
    - **Jan:** Tolkien (01-03), Sherlock Holmes (01-06), Mozart (01-27), Burns Night (01-25).
    - **Feb:** Groundhog Day (02-02), Dickens (02-07), Darwin (02-12), Valentine's (02-14), Galileo (02-15).
    - **Mar:** Pi Day ✓ (03-14), St Patrick's (03-17), Van Gogh (03-30).
