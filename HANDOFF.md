@@ -96,7 +96,7 @@ cd ~/Development/bullseye
 - **Between two core theme words only strong links and groups count** (broad "both are maths" similarity doesn't). Theme words get spelling links to the whole vocabulary (ruler–Euler).
 - Search is a randomised backtracking DFS, because theme words have few neighbours and random walks dead-end.
 - Puzzle level ids are `special:<theme>:<variant>`, with a `tab` label.
-- **Done (4 themes):** Tolkien (01-03, falls in ISO 2026-W53 that year) and Sherlock Holmes (01-06) were added 2026-12-03, both uploaded and passing 50/50. Older two:
+- **Done (8 themes):** all of January (Tolkien, Sherlock, Franklin, Pooh, Burns Night, Mozart) added 2026-12-03, uploaded, passing 50/50. `themespec` now warns about link-only words outside the vocabulary and skips duplicate links. Older two:
   - `math`: Pi Day, 03-14. Easy is 12 words, school maths and famous names. Hard is 22 words, with deep cuts like Galois, Noether's ring, Hilbert's hotel, Gödel and Erdős.
   - `freud`: Freud's Birthday, 05-06. **Specifically Freudian**, at the user's request: ideas, cases, circle, myths, Vienna. Sexual and drug material left out. Easy is 12 words; Hard is 24, with Fliess, Gradiva, Schreber, Leonardo's vulture/kite, the talking cure.
 
@@ -143,7 +143,7 @@ Goal: most weeks of 2027 (ideally all 52) get a themed Easy/Hard pair, like Pi D
 3. **Write themes** (next). The full plan (64 themes, all 52 weeks of 2027 covered; the user approved filling gaps with these 2026-12-03). ✓ = written:
    | Month | Themes (date rule) |
    |---|---|
-   | Jan | Tolkien ✓ 01-03 · Sherlock Holmes ✓ 01-06 · Benjamin Franklin 01-17 · Winnie-the-Pooh / A. A. Milne 01-18 · Burns Night 01-25 · Mozart 01-27 |
+   | Jan | Tolkien ✓ 01-03 · Sherlock Holmes ✓ 01-06 · Benjamin Franklin ✓ 01-17 · Winnie-the-Pooh / A. A. Milne ✓ 01-18 (books only, nothing Disney) · Burns Night ✓ 01-25 · Mozart ✓ 01-27 |
    | Feb | Groundhog Day 02-02 · Lunar New Year · Dickens 02-07 · Darwin 02-12 · Super Bowl 2nd Sun Feb · Valentine's 02-14 · Galileo 02-15 · Hollywood & the Oscars 02-25 |
    | Mar | Dr. Seuss 03-02 · Pi Day ✓ · St Patrick's 03-17 · Easter · Van Gogh 03-30 |
    | Apr | Golf / the Masters 2nd Sun Apr · da Vinci 04-15 · Earth Day 04-22 · Shakespeare 04-23 |

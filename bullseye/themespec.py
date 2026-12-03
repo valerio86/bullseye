@@ -29,8 +29,9 @@ for spec_file in sys.argv[1:]:
     seen, uniq = set(), []
     for a, b in links:
         k = frozenset((a, b))
-        assert a != b and k not in seen, (a, b)
-        seen.add(k); uniq.append([a, b])
+        assert a != b, f"self-link {a}"
+        if k not in seen:
+            seen.add(k); uniq.append([a, b])
     theme = {
         "id": s["ID"], "title": s["TITLE"], "subtitle": s["SUBTITLE"],
         **({"date": s["DATE"]} if s.get("DATE") else {}),
@@ -46,6 +47,10 @@ for spec_file in sys.argv[1:]:
     core = set(display) | set(theme["terms"]) | {w for g in theme["groups"].values() for w in g}
     missing = set(theme["deep"]) - core
     assert not missing, f"deep words not in core: {missing}"
+    from .graph import load_vocab
+    stray = {w for l in uniq for w in l} - core - set(load_vocab())
+    if stray:   # would appear lowercased as general words
+        print(f"  WARNING link-only words not in the vocabulary: {' '.join(sorted(stray))}")
     out = REPO / "data/themes" / f"{s['ID']}.json"
     out.write_text(json.dumps(theme, indent=1, ensure_ascii=False) + "\n")
     (REPO / "data/themes" / f"{s['ID']}.cache.json").unlink(missing_ok=True)
