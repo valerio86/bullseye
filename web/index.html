@@ -390,6 +390,7 @@ function boot(snap){
       return gate(`We sent a verification link to ${st.email}. Click it, then come back here.`+(st.msg?` ${st.msg}`:""),{verify:true,out:true});
     }
     if(st.state==="notMember"){$("gateOut").onclick=st.signOut;return gate(`${st.email} isn't on the invite list yet. Ask whoever sent you the link to add it.`,{out:true})}
+    if(st.state==="error"){$("gateOut").onclick=st.signOut;return gate(st.msg,{out:true})}
     if(st.state==="member"){
       source=st.source;
       document.body.classList.remove("gated");$("gate").hidden=true;

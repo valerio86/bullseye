@@ -2,7 +2,7 @@
    firebase-config.js sets window.BULLSEYE_CLOUD; without it the page reads
    local puzzles/*.json (the private playtest copy).
    connect(config, onState) calls onState({state, ...}) with state:
-     "loading" | "signedOut" | "verify" | "notMember" | "member"
+     "loading" | "signedOut" | "verify" | "notMember" | "error" | "member"
    Sign-in: Google, or email + password for any address (console:
    Authentication -> Sign-in method -> Email/Password). Password accounts must
    verify their email first: firestore.rules only accepts verified emails. */
@@ -72,11 +72,24 @@ export async function connect(config, onState) {
       return show();
     }
     onState({ state: "loading", email });
+    // A token issued before the email was verified still says
+    // email_verified=false for up to an hour, and the rules refuse every read.
+    // Refresh it first; on a refusal, refresh once more and retry.
     try {
-      const me = await F.getDoc(F.doc(db, "members", email));
+      if (!(await user.getIdTokenResult()).claims.email_verified) await user.getIdToken(true);
+      let me;
+      try {
+        me = await F.getDoc(F.doc(db, "members", email));
+      } catch (e) {
+        if (e.code !== "permission-denied") throw e;
+        await user.getIdToken(true);
+        me = await F.getDoc(F.doc(db, "members", email));
+      }
       if (!me.exists()) return onState({ state: "notMember", email, signOut });
     } catch (e) {
-      return onState({ state: "notMember", email, signOut });
+      // With a fresh, verified token a refusal can only mean: not invited.
+      if (e.code === "permission-denied") return onState({ state: "notMember", email, signOut });
+      return onState({ state: "error", email, signOut, msg: `Couldn't reach the puzzles (${e.code || e.message}). Try reloading.` });
     }
     const source = {
       async index() {
